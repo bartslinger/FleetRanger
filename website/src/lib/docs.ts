@@ -95,7 +95,15 @@ function render(section: string, markdown: string): string {
 			}
 		}
 	});
-	return marked.parse(markdown, { async: false });
+	// Tables in a box that scrolls sideways on narrow screens, focusable so it
+	// scrolls with the keyboard too.
+	return marked
+		.parse(markdown, { async: false })
+		.replaceAll(
+			'<table>',
+			'<div class="table" tabindex="0" role="region" aria-label="Table"><table>'
+		)
+		.replaceAll('</table>', '</table></div>');
 }
 
 function load(): Section[] {

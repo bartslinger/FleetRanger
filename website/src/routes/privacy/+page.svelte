@@ -78,47 +78,50 @@
 
 	<h2>5. Who else receives data</h2>
 	<p>We don't sell data and share it only with the companies we need to run the service:</p>
-	<table>
-		<thead>
-			<tr>
-				<th scope="col">Company</th>
-				<th scope="col">What for</th>
-				<th scope="col">What it receives</th>
-			</tr>
-		</thead>
-		<tbody>
-			<tr>
-				<td>Amazon Web Services</td>
-				<td>Servers and storage, in Frankfurt, Germany</td>
-				<td>Everything the service stores</td>
-			</tr>
-			<tr>
-				<td>Hetzner</td>
-				<td>Monitoring the service, in Falkenstein, Germany</td>
-				<td>The server logs and the controller app's error reports</td>
-			</tr>
-			<tr>
-				<td>Google</td>
-				<td>Logging in with a Google account</td>
-				<td>That you log in to FleetRanger, and when</td>
-			</tr>
-			<tr>
-				<td>Mapbox</td>
-				<td>Maps in the service</td>
-				<td>Your IP address and roughly which area you look at; never the flight paths</td>
-			</tr>
-			<tr>
-				<td>Plausible</td>
-				<td>Counting visits to this website</td>
-				<td>The page you visit; your IP address is used briefly and not kept</td>
-			</tr>
-			<tr>
-				<td>GitHub</td>
-				<td>Hosting this website</td>
-				<td>Your IP address and the pages you request</td>
-			</tr>
-		</tbody>
-	</table>
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -- a box that scrolls, so it scrolls with the keyboard -->
+	<div class="table" tabindex="0" role="region" aria-label="Who else receives data">
+		<table>
+			<thead>
+				<tr>
+					<th scope="col">Company</th>
+					<th scope="col">What for</th>
+					<th scope="col">What it receives</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td>Amazon Web Services</td>
+					<td>Servers and storage, in Frankfurt, Germany</td>
+					<td>Everything the service stores</td>
+				</tr>
+				<tr>
+					<td>Hetzner</td>
+					<td>Monitoring the service, in Falkenstein, Germany</td>
+					<td>The server logs and the controller app's error reports</td>
+				</tr>
+				<tr>
+					<td>Google</td>
+					<td>Logging in with a Google account</td>
+					<td>That you log in to FleetRanger, and when</td>
+				</tr>
+				<tr>
+					<td>Mapbox</td>
+					<td>Maps in the service</td>
+					<td>Your IP address and roughly which area you look at; never the flight paths</td>
+				</tr>
+				<tr>
+					<td>Plausible</td>
+					<td>Counting visits to this website</td>
+					<td>The page you visit; your IP address is used briefly and not kept</td>
+				</tr>
+				<tr>
+					<td>GitHub</td>
+					<td>Hosting this website</td>
+					<td>Your IP address and the pages you request</td>
+				</tr>
+			</tbody>
+		</table>
+	</div>
 	<p>
 		Google, Mapbox and GitHub are American companies and may process this data in the United States,
 		under the EU–US Data Privacy Framework or the European Commission's standard contractual

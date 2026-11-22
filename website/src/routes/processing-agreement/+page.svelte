@@ -33,8 +33,8 @@
 			<strong>Which data:</strong> names; the email addresses of users who log in and the identifiers
 			of the accounts they log in with; flights with their times, places and flight paths, and who flew
 			them; the serial numbers of drones, controllers and batteries; comments your users write; and the
-			controller app's error reports, with the controller's model, Android version and id in the
-			service, kept for 90 days.
+			controller app's error reports, with the controller's model, Android version and id in the service,
+			kept for 90 days.
 		</li>
 	</ul>
 
@@ -70,27 +70,30 @@
 
 	<h2>5. Sub-processors</h2>
 	<p>We use these other companies to process your data, and you agree to that:</p>
-	<table>
-		<thead>
-			<tr>
-				<th scope="col">Company</th>
-				<th scope="col">What for</th>
-				<th scope="col">Where</th>
-			</tr>
-		</thead>
-		<tbody>
-			<tr>
-				<td>Amazon Web Services EMEA SARL</td>
-				<td>Servers, database and storage of flight logs</td>
-				<td>Frankfurt, Germany</td>
-			</tr>
-			<tr>
-				<td>Hetzner Online GmbH</td>
-				<td>Monitoring the service: server logs and the controller app's error reports</td>
-				<td>Falkenstein, Germany</td>
-			</tr>
-		</tbody>
-	</table>
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -- a box that scrolls, so it scrolls with the keyboard -->
+	<div class="table" tabindex="0" role="region" aria-label="Sub-processors">
+		<table>
+			<thead>
+				<tr>
+					<th scope="col">Company</th>
+					<th scope="col">What for</th>
+					<th scope="col">Where</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td>Amazon Web Services EMEA SARL</td>
+					<td>Servers, database and storage of flight logs</td>
+					<td>Frankfurt, Germany</td>
+				</tr>
+				<tr>
+					<td>Hetzner Online GmbH</td>
+					<td>Monitoring the service: server logs and the controller app's error reports</td>
+					<td>Falkenstein, Germany</td>
+				</tr>
+			</tbody>
+		</table>
+	</div>
 	<p>
 		We have an agreement with each of them that protects your data as this one does, and we remain
 		responsible to you for what they do.

@@ -22,7 +22,8 @@
 		</script>
 		<!-- The page's own script. The theme choice (system, light or dark)
 		     applies before the page is drawn, and a new one is remembered in this
-		     browser; with system, or without a choice, the system setting applies. -->
+		     browser; with system, or without a choice, the system setting applies.
+		     The menu button tells screen readers whether the menu is open. -->
 		<script>
 			(function () {
 				var root = document.documentElement;
@@ -44,6 +45,19 @@
 						}
 					} catch (e) {}
 				});
+				// The menu button says whether the side nav is open, and names
+				// what it does.
+				document.addEventListener(
+					'toggle',
+					function (event) {
+						if (event.target.id !== 'side-nav') return;
+						var open = event.newState === 'open';
+						var button = document.querySelector('[popovertarget="side-nav"]');
+						button.setAttribute('aria-expanded', open);
+						button.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+					},
+					true
+				);
 				// The page is rendered with system checked; check the visitor's choice.
 				document.addEventListener('DOMContentLoaded', function () {
 					var chosen = document.querySelector(

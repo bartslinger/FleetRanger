@@ -2,8 +2,10 @@
 	import '$ui/base.css';
 	import { page } from '$app/state';
 	import Asleep from '@carbon/icons/es/asleep/20.js';
+	import Close from '@carbon/icons/es/close/20.js';
 	import Launch from '@carbon/icons/es/launch/16.js';
 	import Light from '@carbon/icons/es/light/20.js';
+	import Menu from '@carbon/icons/es/menu/20.js';
 	import Screen from '@carbon/icons/es/screen/20.js';
 	import logo from '$assets/favicon.svg';
 	import Column from '$ui/Column.svelte';
@@ -13,6 +15,16 @@
 	import { APP, CONTACT, SOURCE } from '#lib/site.js';
 
 	let { children } = $props();
+
+	const links = [
+		{ href: '/pricing', label: 'Pricing' },
+		{ href: '/docs', label: 'Docs' },
+		{ href: '/about', label: 'About' }
+	];
+
+	function current(href: string): 'page' | undefined {
+		return page.url.pathname.startsWith(href) ? 'page' : undefined;
+	}
 </script>
 
 <svelte:head>
@@ -24,21 +36,31 @@
 <a class="skip" href="#main">Skip to main content</a>
 
 <header class="theme-dark">
+	<!-- Carbon's header: below lg the links move into a side nav behind the
+	     menu button. The browser's popover opens and closes it (no script), and
+	     a click on the page beside it or Escape closes it too. -->
+	<button
+		type="button"
+		class="menu"
+		popovertarget="side-nav"
+		aria-label="Open menu"
+		aria-expanded="false"
+	>
+		<span class="open"><Icon icon={Menu} /></span>
+		<span class="close"><Icon icon={Close} /></span>
+	</button>
 	<a class="name" href="/"><img src={logo} alt="" width="20" height="20" />FleetRanger</a>
-	<nav aria-label="Main">
-		<a
-			class="pricing"
-			href="/pricing"
-			aria-current={page.url.pathname.startsWith('/pricing') ? 'true' : undefined}>Pricing</a
-		>
-		<a href="/docs" aria-current={page.url.pathname.startsWith('/docs') ? 'true' : undefined}
-			>Docs</a
-		>
-		<a
-			class="about"
-			href="/about"
-			aria-current={page.url.pathname.startsWith('/about') ? 'true' : undefined}>About</a
-		>
+	<nav class="header-nav" aria-label="Main">
+		{#each links as link (link.href)}
+			<a href={link.href} aria-current={current(link.href)}>{link.label}</a>
+		{/each}
+	</nav>
+	<nav id="side-nav" class="side-nav" popover aria-label="Side navigation">
+		<ul>
+			{#each links as link (link.href)}
+				<li><a href={link.href} aria-current={current(link.href)}>{link.label}</a></li>
+			{/each}
+		</ul>
 	</nav>
 	<div class="actions">
 		<!-- For those who already use the hosted service: a text link, as
@@ -155,45 +177,139 @@
 		align-items: center;
 	}
 
-	/* Tighter on phones so the links fit beside the name. Only real pages:
-	   the landing page's sections follow each other anyway. */
-	nav {
+	/* Carbon's menu button, left of the name, below lg only. */
+	.menu {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: var(--cds-size-large);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--cds-icon-primary);
+		cursor: pointer;
+	}
+
+	.menu:hover {
+		background: var(--cds-background-hover);
+	}
+
+	.menu:active {
+		background: var(--cds-background-active);
+	}
+
+	.menu:focus-visible {
+		outline: 2px solid var(--cds-focus);
+		outline-offset: -2px;
+	}
+
+	/* Its icon: close while the side nav is open. */
+	.menu span {
 		display: flex;
 	}
 
-	/* Pricing from 360px and About from 480px, where they fit beside Docs and
-	   Log in; the footer links to About for narrower screens. */
-	nav a.pricing,
-	nav a.about {
+	.menu .close,
+	header:has(.side-nav:popover-open) .menu .open {
 		display: none;
 	}
 
-	@media (min-width: 22.5rem) {
-		nav a.pricing {
-			display: flex;
-		}
+	header:has(.side-nav:popover-open) .menu .close {
+		display: flex;
 	}
 
-	@media (min-width: 30rem) {
-		nav a.about {
-			display: flex;
-		}
+	/* Close to the menu button while that is shown, as in the app. */
+	header .name {
+		padding-inline-start: var(--cds-spacing-03);
 	}
 
-	nav a {
-		padding-inline: var(--cds-spacing-03);
-		white-space: nowrap;
+	/* The links in the header from lg, Carbon's breakpoint for them. */
+	.header-nav {
+		display: none;
 	}
 
 	/* The section the page is in: Carbon's selected header link. */
-	nav a[aria-current] {
+	.header-nav a[aria-current] {
 		box-shadow: inset 0 -2px 0 var(--cds-border-interactive);
 		color: var(--cds-text-primary);
 	}
 
-	@media (min-width: 42rem) {
-		nav a {
-			padding-inline: var(--cds-spacing-05);
+	/* Carbon's side nav below lg: 256px wide under the header, over the page,
+	   which the overlay dims. Undoes the browser's popover styles. */
+	.side-nav {
+		inset: var(--cds-size-large) auto 0 0;
+		width: 16rem;
+		height: auto;
+		margin: 0;
+		padding: var(--cds-spacing-05) 0;
+		border: 0;
+		background: var(--cds-background);
+		color: var(--cds-text-primary);
+	}
+
+	.side-nav::backdrop {
+		inset: var(--cds-size-large) 0 0;
+		background: var(--cds-overlay);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.side-nav:popover-open {
+			animation: side-nav-in 110ms cubic-bezier(0.2, 0, 0.38, 0.9);
+		}
+	}
+
+	@keyframes side-nav-in {
+		from {
+			transform: translateX(-100%);
+		}
+	}
+
+	/* Carbon's side nav link: 32px, heading-compact-01 in the secondary text
+	   colour; the current page selected, with a bar at the left. */
+	header .side-nav a {
+		position: relative;
+		min-height: var(--cds-size-small);
+		padding-inline: var(--cds-spacing-05);
+		font-size: var(--cds-heading-compact-01-font-size);
+		font-weight: var(--cds-heading-compact-01-font-weight);
+		line-height: var(--cds-heading-compact-01-line-height);
+		letter-spacing: var(--cds-heading-compact-01-letter-spacing);
+	}
+
+	.side-nav a:active {
+		background: var(--cds-background-active);
+	}
+
+	.side-nav a:focus-visible {
+		outline: 2px solid var(--cds-focus);
+		outline-offset: -2px;
+	}
+
+	.side-nav a[aria-current] {
+		background: var(--cds-background-selected);
+		color: var(--cds-text-primary);
+	}
+
+	.side-nav a[aria-current]::before {
+		content: '';
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: 4px;
+		background: var(--cds-border-interactive);
+	}
+
+	/* Carbon's lg breakpoint (66rem): the links in the header, no menu. */
+	@media (min-width: 66rem) {
+		.menu,
+		.side-nav:popover-open {
+			display: none;
+		}
+
+		header .name {
+			padding-inline-start: var(--cds-spacing-05);
+		}
+
+		.header-nav {
+			display: flex;
 		}
 	}
 

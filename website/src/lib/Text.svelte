@@ -36,7 +36,7 @@
 		letter-spacing: var(--cds-heading-03-letter-spacing);
 	}
 
-	.prose :global(:is(p, ul, ol, table, pre, blockquote)) {
+	.prose :global(:is(p, ul, ol, .table, pre, blockquote)) {
 		margin-top: var(--cds-spacing-05);
 	}
 
@@ -85,7 +85,18 @@
 		outline: 1px solid var(--cds-focus);
 	}
 
-	/* A plain table for a few fixed rows, in the data table's colours. */
+	/* A plain table for a few fixed rows, in the data table's colours, in a box
+	   that scrolls sideways when it is wider than the screen, as Carbon's data
+	   table does. */
+	.prose :global(.table) {
+		overflow-x: auto;
+	}
+
+	.prose :global(.table:focus-visible) {
+		outline: 2px solid var(--cds-focus);
+		outline-offset: -2px;
+	}
+
 	.prose :global(table) {
 		width: 100%;
 		border-collapse: collapse;
@@ -151,12 +162,14 @@
 	}
 
 	/* A name or value in a sentence: Carbon's inline snippet without its copy
-	   button. */
+	   button. It wraps with the text, and a long address breaks where it
+	   must on a phone. */
 	.prose :global(:not(pre) > code) {
 		padding-inline: var(--cds-spacing-02);
 		border-radius: 4px;
 		background: var(--cds-field-01);
-		white-space: nowrap;
+		overflow-wrap: break-word;
+		box-decoration-break: clone;
 	}
 
 	/* A note beside the text, as `> **Note:** …` in Markdown. */
