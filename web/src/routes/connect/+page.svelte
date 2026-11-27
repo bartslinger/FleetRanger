@@ -16,9 +16,7 @@
 
 	/** What each scope lets an app do. */
 	const ABILITIES: Record<string, string> = {
-		// AI assistants, over MCP.
-		'flights:read': 'Read the flights and sessions you can see in FleetRanger, with their comments',
-		// Apps, over the public API.
+		// The public API's; assistants over MCP ask for some of them too.
 		'sessions:list':
 			'Read the sessions you can see in FleetRanger: their figures, pilots and areas',
 		'sessions:read':

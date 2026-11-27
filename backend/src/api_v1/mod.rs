@@ -170,7 +170,7 @@ where
 /// builds also accept a login session, with every scope, for trying it out.
 async fn authenticate(State(api): State<Api>, request: Request, next: Next) -> Response {
     let (mut parts, body) = request.into_parts();
-    let bearer = match oauth::bearer(&api.system, &api.tenants, &parts, &api.resource, None).await {
+    let bearer = match oauth::bearer(&api.system, &api.tenants, &parts, &api.resource, &[]).await {
         Ok(bearer) => bearer,
         Err(error) => return V1Error::from(error).into_response(),
     };
