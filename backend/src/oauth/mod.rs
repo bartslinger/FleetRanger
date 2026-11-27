@@ -42,6 +42,20 @@ pub const API_SCOPES: &[&str] = &[
     "sessions:list",
     "sessions:read",
     "flights:list",
+    "flights:read",
+    "groups:list",
+    "areas:list",
+    "areas:read",
+    "equipment:list",
+];
+
+/// What an app gets from the public API when it names no scopes: all but
+/// the flights' tracks (`flights:read`), which it gets only by asking for
+/// them, so a scope added later never reaches an app unasked.
+pub const API_DEFAULT_SCOPES: &[&str] = &[
+    "sessions:list",
+    "sessions:read",
+    "flights:list",
     "groups:list",
     "areas:list",
     "areas:read",
@@ -76,6 +90,8 @@ pub struct OAuth {
 pub struct Resource {
     pub url: String,
     pub scopes: &'static [&'static str],
+    /// What an app gets when it names no scopes.
+    pub defaults: &'static [&'static str],
 }
 
 impl OAuth {

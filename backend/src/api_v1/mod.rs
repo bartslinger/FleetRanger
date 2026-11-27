@@ -130,6 +130,7 @@ impl Modify for Security {
                 "flights:list" => {
                     "Flights: their facts, pilot, group, equipment and areas, without tracks."
                 }
+                "flights:read" => "Flights with their tracks.",
                 "groups:list" => "The list of groups.",
                 "areas:list" => "The list of areas, by name.",
                 "areas:read" => "Areas with their boundaries.",
@@ -424,6 +425,18 @@ fn limit(limit: Option<i64>) -> Result<i64, V1Error> {
         Some(limit @ 1..=100) => Ok(limit),
         Some(_) => Err(V1Error::Invalid(
             "`limit` must be between 1 and 100.".to_owned(),
+        )),
+    }
+}
+
+/// A page of sessions with their flights' tracks: 1 to 10, 10 if not given,
+/// as a session can have many flights.
+fn track_limit(limit: Option<i64>) -> Result<i64, V1Error> {
+    match limit {
+        None => Ok(10),
+        Some(limit @ 1..=10) => Ok(limit),
+        Some(_) => Err(V1Error::Invalid(
+            "`limit` must be between 1 and 10 with `flights.track`.".to_owned(),
         )),
     }
 }

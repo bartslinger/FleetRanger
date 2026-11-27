@@ -18,6 +18,7 @@
 		'sessions:list': 'Reads sessions',
 		'sessions:read': 'Reads sessions and comments',
 		'flights:list': 'Reads flights',
+		'flights:read': 'Reads flights and their tracks',
 		'groups:list': 'Reads groups',
 		'areas:list': 'Reads areas',
 		'areas:read': 'Reads areas and their boundaries',
