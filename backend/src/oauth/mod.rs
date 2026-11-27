@@ -24,13 +24,35 @@ use uuid::Uuid;
 use crate::auth::{Actor, Impersonator};
 use crate::db::{System, Tenants};
 
-/// What an assistant can be allowed to do over MCP.
-pub const MCP_SCOPES: &[&str] = &["flights:read"];
+/// What an assistant needs over MCP: the public API's scopes for what its
+/// tools read. `/mcp` takes a token only with all of them, so every tool
+/// works.
+pub const MCP_SCOPES: &[&str] = &[
+    "sessions:read",
+    "flights:list",
+    "groups:list",
+    "areas:list",
+    "equipment:list",
+];
 
 /// What an app can be allowed to do with the public API: per resource and
 /// level, a level including the ones below it (see docs/api-v1.md). Only
 /// the scopes its endpoints use; writes come later.
 pub const API_SCOPES: &[&str] = &[
+    "sessions:list",
+    "sessions:read",
+    "flights:list",
+    "flights:read",
+    "groups:list",
+    "areas:list",
+    "areas:read",
+    "equipment:list",
+];
+
+/// What an app gets from the public API when it names no scopes: all but
+/// the flights' tracks (`flights:read`), which it gets only by asking for
+/// them, so a scope added later never reaches an app unasked.
+pub const API_DEFAULT_SCOPES: &[&str] = &[
     "sessions:list",
     "sessions:read",
     "flights:list",
@@ -68,6 +90,8 @@ pub struct OAuth {
 pub struct Resource {
     pub url: String,
     pub scopes: &'static [&'static str],
+    /// What an app gets when it names no scopes.
+    pub defaults: &'static [&'static str],
 }
 
 impl OAuth {
@@ -90,20 +114,20 @@ pub enum Bearer {
     /// Unknown or expired, for another resource, or its user may no longer
     /// log in (RFC 6750: `invalid_token`): the app needs a new one.
     Invalid,
-    /// Valid for this resource, but without the scope
+    /// Valid for this resource, but without a scope it needs
     /// (`insufficient_scope`).
     Insufficient,
 }
 
-/// Checks the request's access token against this resource and, if given,
-/// scope. The token says which organisation the request is in, so it is
-/// looked up across organisations.
+/// Checks the request's access token against this resource and these
+/// scopes, all of which it must have. The token says which organisation the
+/// request is in, so it is looked up across organisations.
 pub async fn bearer(
     system: &System,
     tenants: &Tenants,
     parts: &Parts,
     resource: &str,
-    scope: Option<&str>,
+    scopes: &[&str],
 ) -> sqlx::Result<Bearer> {
     let Some(token) = parts
         .headers
@@ -119,7 +143,10 @@ pub async fn bearer(
     if access.resource != resource {
         return Ok(Bearer::Invalid);
     }
-    if scope.is_some_and(|scope| !access.scopes.iter().any(|granted| granted == scope)) {
+    if !scopes
+        .iter()
+        .all(|scope| access.scopes.iter().any(|granted| granted == scope))
+    {
         return Ok(Bearer::Insufficient);
     }
     let peer = parts

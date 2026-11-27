@@ -16,7 +16,7 @@ use uuid::Uuid;
 use super::{
     Api, Caller, Expand, IdCursor, Params, PathId, TimeCursor, V1Error,
     db::{self, After, FlightRow, InSession, SessionRow},
-    decode, encode, limit,
+    decode, encode, limit, track_limit,
     types::{
         AppRoles, Area, AreaFigures, Battery, Comment, Device, Error, Expandable, Flight, Group,
         GroupAppRoles, Me, Organisation, Page, Person, Session,
@@ -62,6 +62,7 @@ const SESSION_EXPANSIONS: &[(&str, Option<&str>)] = &[
     ("flights.controller", Some("flights:list")),
     ("flights.batteries", Some("flights:list")),
     ("flights.areas.area", Some("flights:list")),
+    ("flights.track", Some("flights:read")),
 ];
 
 const FLIGHT_EXPANSIONS: &[(&str, Option<&str>)] = &[
@@ -72,6 +73,7 @@ const FLIGHT_EXPANSIONS: &[(&str, Option<&str>)] = &[
     ("controller", None),
     ("batteries", None),
     ("areas.area", None),
+    ("track", Some("flights:read")),
 ];
 
 const DEVICE_EXPANSIONS: &[(&str, Option<&str>)] = &[("group", None)];
@@ -146,7 +148,8 @@ struct Filters {
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 struct Paging {
-    /// How many at most: 1 to 100, 50 if not given.
+    /// How many at most: 1 to 100, 50 if not given; for sessions with
+    /// `flights.track`, 1 to 10, 10 if not given.
     limit: Option<i64>,
     /// The `next_cursor` of the page before; not given for the first page.
     cursor: Option<String>,
@@ -177,6 +180,8 @@ struct SessionExpand {
     /// - `flights`: needs `flights:list`
     /// - a flight's expansions after `flights.`, such as `flights.batteries`
     ///   or `flights.areas.area`
+    /// - `flights.track`: needs `flights:read`; a page of sessions then holds
+    ///   1 to 10, 10 if not given
     expand: Option<String>,
 }
 
@@ -188,6 +193,7 @@ struct FlightExpand {
     /// - `pilot`, `group`, `drone`, `controller`, `batteries`,
     ///   `areas.area`: come with the flight
     /// - `session`: needs `sessions:list`
+    /// - `track`: the flight's track, needs `flights:read`
     expand: Option<String>,
 }
 
@@ -230,7 +236,12 @@ async fn list_sessions(
     caller.require("sessions:list")?;
     let expand = Expand::parse(expansion.expand.as_deref(), SESSION_EXPANSIONS, &caller)?;
     let filter = filter(&mut db, &filters).await?;
-    let limit = limit(paging.limit)?;
+    // Each session can bring many tracks, so fewer sessions a page.
+    let limit = if expand.has("flights.track") {
+        track_limit(paging.limit)?
+    } else {
+        limit(paging.limit)?
+    };
     let after = decode::<TimeCursor>(paging.cursor.as_deref())?;
     let scope = policy::flight_scope(&caller.actor);
     let mut rows = db::sessions(
@@ -948,6 +959,19 @@ async fn flights(
     } else {
         None
     };
+    // The rows are the flights the caller may see, so their ids are too.
+    let mut tracks = if expand.has("track") {
+        let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+        Some(
+            crate::flights::db::tracks(&mut *db, &ids)
+                .await?
+                .into_iter()
+                .map(|row| (row.id, crate::sessions::service::simplified(&row.track)))
+                .collect::<HashMap<_, _>>(),
+        )
+    } else {
+        None
+    };
     let device = |id: Uuid, stored: Option<&HashMap<Uuid, db::DeviceRow>>| match stored
         .and_then(|stored| stored.get(&id))
     {
@@ -979,6 +1003,9 @@ async fn flights(
                 .map(|id| pick(*id, batteries.as_ref()))
                 .collect(),
             areas: area_figures(&row.areas, areas.as_ref()),
+            track: tracks
+                .as_mut()
+                .map(|tracks| tracks.remove(&row.id).unwrap_or(serde_json::Value::Null)),
         })
         .collect())
 }
@@ -1004,5 +1031,29 @@ mod tests {
         ));
         caller.scopes = vec!["areas:read".to_owned()];
         assert!(Expand::parse(Some("geometry"), AREA_EXPANSIONS, &caller).is_ok());
+    }
+
+    /// Tracks are locations: a token for flights' facts gets them neither
+    /// from a flight nor through a session.
+    #[sqlx::test]
+    async fn tracks_need_flights_read(pool: sqlx::PgPool) {
+        let mut db = crate::testing::db(&pool).await;
+        let user = crate::testing::user(&mut db, "A", &[]).await;
+        let mut caller = Caller {
+            actor: crate::testing::actor(&mut db, user).await,
+            scopes: vec!["sessions:read".to_owned(), "flights:list".to_owned()],
+            client_id: None,
+        };
+        assert!(matches!(
+            Expand::parse(Some("track"), FLIGHT_EXPANSIONS, &caller),
+            Err(V1Error::MissingScope("flights:read"))
+        ));
+        assert!(matches!(
+            Expand::parse(Some("flights.track"), SESSION_EXPANSIONS, &caller),
+            Err(V1Error::MissingScope("flights:read"))
+        ));
+        caller.scopes = vec!["sessions:list".to_owned(), "flights:read".to_owned()];
+        assert!(Expand::parse(Some("track"), FLIGHT_EXPANSIONS, &caller).is_ok());
+        assert!(Expand::parse(Some("flights.track"), SESSION_EXPANSIONS, &caller).is_ok());
     }
 }

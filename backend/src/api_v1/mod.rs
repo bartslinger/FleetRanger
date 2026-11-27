@@ -130,6 +130,7 @@ impl Modify for Security {
                 "flights:list" => {
                     "Flights: their facts, pilot, group, equipment and areas, without tracks."
                 }
+                "flights:read" => "Flights with their tracks.",
                 "groups:list" => "The list of groups.",
                 "areas:list" => "The list of areas, by name.",
                 "areas:read" => "Areas with their boundaries.",
@@ -170,7 +171,7 @@ where
 /// builds also accept a login session, with every scope, for trying it out.
 async fn authenticate(State(api): State<Api>, request: Request, next: Next) -> Response {
     let (mut parts, body) = request.into_parts();
-    let bearer = match oauth::bearer(&api.system, &api.tenants, &parts, &api.resource, None).await {
+    let bearer = match oauth::bearer(&api.system, &api.tenants, &parts, &api.resource, &[]).await {
         Ok(bearer) => bearer,
         Err(error) => return V1Error::from(error).into_response(),
     };
@@ -424,6 +425,18 @@ fn limit(limit: Option<i64>) -> Result<i64, V1Error> {
         Some(limit @ 1..=100) => Ok(limit),
         Some(_) => Err(V1Error::Invalid(
             "`limit` must be between 1 and 100.".to_owned(),
+        )),
+    }
+}
+
+/// A page of sessions with their flights' tracks: 1 to 10, 10 if not given,
+/// as a session can have many flights.
+fn track_limit(limit: Option<i64>) -> Result<i64, V1Error> {
+    match limit {
+        None => Ok(10),
+        Some(limit @ 1..=10) => Ok(limit),
+        Some(_) => Err(V1Error::Invalid(
+            "`limit` must be between 1 and 10 with `flights.track`.".to_owned(),
         )),
     }
 }

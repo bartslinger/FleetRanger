@@ -42,15 +42,12 @@ use crate::{
         self,
         db::{Filter, FlightDetail, Sort, SortKey},
     },
-    oauth::{self, Bearer},
+    oauth::{self, Bearer, MCP_SCOPES},
     policy, sessions,
 };
 
 const DEFAULT_PAGE_SIZE: u32 = 50;
 const MAX_PAGE_SIZE: u32 = 100;
-
-/// The scope an app needs for these tools.
-const SCOPE: &str = "flights:read";
 
 /// Who may use `/mcp`, checked before the tools run.
 #[derive(Clone)]
@@ -110,7 +107,7 @@ where
         ))
 }
 
-/// Lets through apps with an access token for `/mcp` and `flights:read`, and
+/// Lets through apps with an access token for `/mcp` and its scopes, and
 /// hands the tools who they act for. Others get a 401 that says where to get
 /// a token (RFC 9728), or a 403 for a token without the scope (RFC 6750).
 /// Debug builds also accept a login session, for trying the tools without
@@ -123,7 +120,7 @@ async fn authenticate(State(gate): State<Gate>, request: Request, next: Next) ->
         &gate.tenants,
         &parts,
         &gate.resource,
-        Some(SCOPE),
+        MCP_SCOPES,
     )
     .await
     {
@@ -178,9 +175,10 @@ async fn authenticate(State(gate): State<Gate>, request: Request, next: Next) ->
 }
 
 /// A refusal with the `WWW-Authenticate` header: where to get a token, which
-/// scope it needs, and what was wrong with the one sent, if any.
+/// scopes it needs, and what was wrong with the one sent, if any.
 fn challenge(metadata: &str, status: StatusCode, error: Option<&str>) -> Response {
-    let mut value = format!(r#"Bearer resource_metadata="{metadata}", scope="{SCOPE}""#);
+    let scope = MCP_SCOPES.join(" ");
+    let mut value = format!(r#"Bearer resource_metadata="{metadata}", scope="{scope}""#);
     if let Some(error) = error {
         value.push_str(&format!(r#", error="{error}""#));
     }

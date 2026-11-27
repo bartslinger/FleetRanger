@@ -227,12 +227,14 @@ async fn serve(
         resources.push(oauth::Resource {
             url: mcp::resource(&issuer),
             scopes: oauth::MCP_SCOPES,
+            defaults: oauth::MCP_SCOPES,
         });
     }
     if config.api {
         resources.push(oauth::Resource {
             url: api_v1::resource(&issuer),
             scopes: oauth::API_SCOPES,
+            defaults: oauth::API_DEFAULT_SCOPES,
         });
     }
     auth::set_https(config.public_url.scheme() == "https");

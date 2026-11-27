@@ -261,10 +261,10 @@ async fn validate(
     let resource = oauth
         .resource(resource)
         .ok_or_else(|| invalid("Unknown part of FleetRanger"))?;
-    // Without scopes, all the resource's.
+    // Without scopes, the resource's default set.
     let scopes: Vec<String> = match request.scope.as_deref().map(str::trim) {
         None | Some("") => resource
-            .scopes
+            .defaults
             .iter()
             .map(|&scope| scope.to_owned())
             .collect(),
@@ -612,7 +612,7 @@ mod tests {
             organisation_id: crate::testing::organisation(&mut db).await,
             redirect_uri: REDIRECT.to_owned(),
             code_challenge: CHALLENGE.to_owned(),
-            scopes: vec!["flights:read".to_owned()],
+            scopes: vec!["sessions:read".to_owned()],
             resource: RESOURCE.to_owned(),
             impersonated_by: None,
         };

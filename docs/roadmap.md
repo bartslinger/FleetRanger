@@ -152,6 +152,7 @@ See "Apps" and "Public API" in [architecture.md](architecture.md).
 - [ ] Permissions brought in line with the API's scopes, with a summary level for people
 - [ ] Example answers in the API's reference
 - [x] Area boundaries for apps (2026-10-26): `areas:read` and `expand=geometry` on `/areas`, which lists all areas
+- [x] Flight tracks for apps (2026-11-27): `flights:read`, `expand=track` on flights and `flights.track` on sessions (10 a page); the MCP asks for the API's scopes instead of its own `flights:read`
 
 ## Multi-tenancy
 

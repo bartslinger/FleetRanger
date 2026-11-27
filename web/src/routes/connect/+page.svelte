@@ -1,7 +1,7 @@
 <!--
 	The consent page: an app (e.g. an AI assistant) asks to act for the user.
 	It lists what the app will and won't be able to do: read what the user
-	sees, but change nothing and get no flight tracks or takeoff points.
+	sees, but change nothing, and get flight tracks only when it asks for them.
 -->
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
@@ -16,22 +16,27 @@
 
 	/** What each scope lets an app do. */
 	const ABILITIES: Record<string, string> = {
-		// AI assistants, over MCP.
-		'flights:read': 'Read the flights and sessions you can see in FleetRanger, with their comments',
-		// Apps, over the public API.
+		// The public API's; assistants over MCP ask for some of them too.
 		'sessions:list':
 			'Read the sessions you can see in FleetRanger: their figures, pilots and areas',
 		'sessions:read':
 			'Read the sessions you can see in FleetRanger, with their figures, pilots, areas and comments',
 		'flights:list': 'Read the flights you can see: their times, pilots, equipment and areas',
+		'flights:read':
+			'Read the flights you can see, with their tracks, including takeoff and landing points',
 		'groups:list': 'Read the list of groups',
 		'areas:list': 'Read the list of areas',
 		'areas:read': 'Read the areas, with their boundaries',
 		'equipment:list': 'Read the lists of drones, controllers and batteries'
 	};
 
-	// The app has the user's own access, read only.
-	const limits = ['Change anything', 'See flight tracks or takeoff points'];
+	// The app has the user's own access, read only, and tracks only with
+	// flights:read.
+	const limits = $derived(
+		data.request?.scopes.includes('flights:read')
+			? ['Change anything']
+			: ['Change anything', 'See flight tracks or takeoff points']
+	);
 
 	// The answer goes with the app's request as the server checked it, never
 	// the raw query, which could name another action.

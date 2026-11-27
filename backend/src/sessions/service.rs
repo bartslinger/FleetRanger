@@ -74,6 +74,44 @@ pub(crate) fn coarse(track: &serde_json::Value) -> serde_json::Value {
         .collect()
 }
 
+/// A track's coordinates as a GeoJSON LineString for apps: simplified as
+/// `coarse` does, keeping each kept point's height where it is known
+/// (GeoJSON allows a position without one); null with fewer than two.
+pub(crate) fn simplified(track: &serde_json::Value) -> serde_json::Value {
+    use geo::{LineString, SimplifyIdx};
+    let points: Vec<(f64, f64, Option<f64>)> = track
+        .as_array()
+        .map(|points| {
+            points
+                .iter()
+                .filter_map(|point| {
+                    Some((
+                        point.get(0)?.as_f64()?,
+                        point.get(1)?.as_f64()?,
+                        point.get(2).and_then(serde_json::Value::as_f64),
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let line = LineString::from(points.iter().map(|&(x, y, _)| (x, y)).collect::<Vec<_>>());
+    let round = |value: f64, decimals: f64| (value * decimals).round() / decimals;
+    let coordinates: Vec<serde_json::Value> = line
+        .simplify_idx(PREVIEW_TOLERANCE)
+        .into_iter()
+        .filter_map(|index| points.get(index))
+        .map(|&(x, y, height)| match height {
+            Some(height) => serde_json::json!([round(x, 1e6), round(y, 1e6), round(height, 10.0)]),
+            None => serde_json::json!([round(x, 1e6), round(y, 1e6)]),
+        })
+        .collect();
+    // A LineString needs two positions (RFC 7946); with fewer, no track.
+    if coordinates.len() < 2 {
+        return serde_json::Value::Null;
+    }
+    serde_json::json!({ "type": "LineString", "coordinates": coordinates })
+}
+
 /// A session's place in the list of those the actor may see that pass the
 /// filter. Not found if it isn't in that list.
 pub async fn neighbours(

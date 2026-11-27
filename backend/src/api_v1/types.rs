@@ -172,4 +172,14 @@ pub struct Flight {
     pub batteries: Vec<Expandable<Battery>>,
     /// Most time first.
     pub areas: Vec<AreaFigures>,
+    /// Only with `expand=track` (scope `flights:read`): where the drone flew,
+    /// from takeoff to landing, as a GeoJSON `LineString` of [longitude,
+    /// latitude, height above the takeoff point in metres (left out where
+    /// unknown)] in WGS 84,
+    /// simplified to about 5 m for drawing on a map; null when the flight
+    /// has fewer than two positions. Times or a full track may come later
+    /// as fields of their own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<Object>)]
+    pub track: Option<serde_json::Value>,
 }
