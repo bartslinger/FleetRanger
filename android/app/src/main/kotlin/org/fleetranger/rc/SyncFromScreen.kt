@@ -55,7 +55,7 @@ fun SyncFromScreen(onChoose: (LocalDate?) -> Unit) {
     LaunchedEffect(Unit) {
         days = withContext(Dispatchers.IO) {
             FlightLogs(context).all().map {
-                Instant.ofEpochMilli(it.file.lastModified()).atZone(ZoneId.systemDefault()).toLocalDate()
+                Instant.ofEpochMilli(it.file.lastModified).atZone(ZoneId.systemDefault()).toLocalDate()
             }
         }
     }

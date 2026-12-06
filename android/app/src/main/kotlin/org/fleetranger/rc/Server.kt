@@ -3,7 +3,6 @@ package org.fleetranger.rc
 import android.content.Context
 import android.os.Build
 import android.util.Base64
-import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -115,7 +114,7 @@ class Server(private val context: Context) {
      * changed while being sent); try again later. No connection is an
      * IOException.
      */
-    fun upload(file: File, sha256: String, chosen: Chosen?): Upload {
+    fun upload(file: FlightLogs.LogFile, sha256: String, chosen: Chosen?): Upload {
         val base = url ?: throw IOException("no server set up")
         // DJI's names have square brackets; URLEncoder writes a space as +.
         val name = URLEncoder.encode(file.name, "UTF-8").replace("+", "%20")
@@ -125,14 +124,14 @@ class Server(private val context: Context) {
             connection.connectTimeout = 10_000
             connection.readTimeout = 60_000
             connection.doOutput = true
-            connection.setFixedLengthStreamingMode(file.length())
+            connection.setFixedLengthStreamingMode(file.currentLength())
             connection.setRequestProperty("User-Agent", USER_AGENT)
             connection.setRequestProperty("Content-Type", "application/octet-stream")
             token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
             connection.setRequestProperty("X-SHA256", sha256)
             chosen?.let { connection.setRequestProperty("X-Pilot-Id", it.pilotId) }
             chosen?.groupId?.let { connection.setRequestProperty("X-Group-Id", it) }
-            file.inputStream().use { input ->
+            file.open().use { input ->
                 connection.outputStream.use { output -> input.copyTo(output) }
             }
             return when (connection.responseCode) {
