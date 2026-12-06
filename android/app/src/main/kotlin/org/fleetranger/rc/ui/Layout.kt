@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -145,13 +146,16 @@ fun ContainedList(title: String, modifier: Modifier = Modifier, rows: @Composabl
     }
 }
 
-/** A contained list's row: its text at the left, an optional action at the right. */
+/**
+ * A contained list's row: its text at the left, an optional action at the
+ * right. Long text, such as a folder's path, wraps and the row grows.
+ */
 @Composable
 fun ListRow(text: String, secondary: Boolean = false, action: @Composable RowScope.() -> Unit = {}) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .heightIn(min = 64.dp)
             .drawBehind { bottomLine() }
             .padding(start = Spacing.s05),
         verticalAlignment = Alignment.CenterVertically,
@@ -159,7 +163,7 @@ fun ListRow(text: String, secondary: Boolean = false, action: @Composable RowSco
         BasicText(
             text,
             style = Type.bodyCompact02.copy(color = if (secondary) Colors.textSecondary else Colors.textPrimary),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).padding(vertical = Spacing.s05),
         )
         action()
     }
