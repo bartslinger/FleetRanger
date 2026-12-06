@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "update raw_logs\n         set attempts = attempts + 1, claimed_until = now() + make_interval(mins => $1)\n         where id = (\n             select r.id\n             from raw_logs r\n             join (select organisation_id, max(claimed_until) as last_claimed\n                   from raw_logs group by organisation_id) s\n               on s.organisation_id = r.organisation_id\n             where r.status = 'pending' and r.next_attempt_at <= now()\n               and (r.claimed_until is null or r.claimed_until < now())\n             order by s.last_claimed nulls first, r.attempts, r.received_at, r.id\n             limit 1\n             for update of r skip locked\n         )\n         returning id, path, organisation_id, sha256, attempts",
+  "query": "update raw_logs\n         set attempts = attempts + 1, claimed_until = now() + make_interval(mins => $1)\n         where id = (\n             select r.id\n             from raw_logs r\n             join (select organisation_id, max(claimed_until) as last_claimed\n                   from raw_logs group by organisation_id) s\n               on s.organisation_id = r.organisation_id\n             where r.status = 'pending' and r.next_attempt_at <= now()\n               and (r.claimed_until is null or r.claimed_until < now())\n             order by s.last_claimed nulls first, r.attempts, r.received_at, r.id\n             limit 1\n             for update of r skip locked\n         )\n         returning id, path, organisation_id, sha256, attempts, controller_serial",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,17 @@
             "name": "attempts"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "controller_serial",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "raw_logs",
+            "name": "controller_serial"
+          }
+        }
       }
     ],
     "parameters": {
@@ -69,8 +80,9 @@
       false,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "b213b227c9ceff4caa7ca0be91b1cdcd8ffc58b6f20e414391f4bf8c85b08b14"
+  "hash": "b124a839b282f7946af83ecbc268c5c3a7d3cc5e8c82eade001940b515a6e7af"
 }

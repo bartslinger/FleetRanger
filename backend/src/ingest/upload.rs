@@ -110,6 +110,7 @@ pub async fn receive(
         size,
         chosen.pilot_id,
         chosen.group_id,
+        &controller.serial,
     )
     .await;
     // Its pilot and group are looked up, so only a missing organisation

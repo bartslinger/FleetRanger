@@ -288,7 +288,11 @@ class Server(private val context: Context) {
     }
 }
 
-/** The controller's serial number, as in its flight logs. */
+/**
+ * The controller's serial number, as Android gives it: on the RC Pro
+ * Enterprise as in its flight logs, on the RC Plus 2 not, so the server takes
+ * an upload's controller from the pairing, not from the log.
+ */
 object Serial {
     /** Empty if it can't be read. */
     fun read(): String = try {
