@@ -23,6 +23,10 @@ pub struct PendingLog {
     pub organisation_id: Uuid,
     pub sha256: Vec<u8>,
     pub attempts: i32,
+    /// The controller that uploaded it, by the serial it paired with; none for
+    /// an import. Logs stored before 0038 got it from their stored path, so
+    /// imports under a known controller's folder count as its uploads.
+    pub controller_serial: Option<String>,
 }
 
 /// What became of a log's result.
@@ -109,9 +113,10 @@ pub async fn stored_contents(
     Ok(stored.into_iter().collect())
 }
 
-/// Registers an uploaded log at its path, with the pilot and group chosen on
-/// the controller (each ignored if there's no such user or group; whether
-/// they count is decided when the log is processed). A log already at that
+/// Registers a log uploaded by the controller with this serial at its path,
+/// with the pilot and group chosen on the controller (each ignored if there's
+/// no such user or group; whether they count is decided when the log is
+/// processed). A log already at that
 /// path is a previous version: it's replaced and processed again.
 pub async fn save_upload(
     db: &mut PgConnection,
@@ -120,16 +125,18 @@ pub async fn save_upload(
     size_bytes: i64,
     pilot_id: Option<Uuid>,
     group_id: Option<Uuid>,
+    controller_serial: &str,
 ) -> sqlx::Result<Stored> {
     let replaced = sqlx::query_scalar!(
-        r#"insert into raw_logs (sha256, path, size_bytes, pilot_id, group_id)
+        r#"insert into raw_logs (sha256, path, size_bytes, pilot_id, group_id, controller_serial)
            values ($1, $2, $3, (select id from users where id = $4),
-                   (select id from groups where id = $5))
+                   (select id from groups where id = $5), $6)
            on conflict (organisation_id, path) do update set
                sha256 = excluded.sha256,
                size_bytes = excluded.size_bytes,
                pilot_id = excluded.pilot_id,
                group_id = excluded.group_id,
+               controller_serial = excluded.controller_serial,
                received_at = now(),
                status = 'pending',
                attempts = 0,
@@ -146,6 +153,7 @@ pub async fn save_upload(
         size_bytes,
         pilot_id,
         group_id,
+        controller_serial,
     )
     .fetch_one(&mut *db)
     .await?;
@@ -183,7 +191,7 @@ pub async fn next_pending(db: &mut PgConnection) -> sqlx::Result<Option<PendingL
              limit 1
              for update of r skip locked
          )
-         returning id, path, organisation_id, sha256, attempts",
+         returning id, path, organisation_id, sha256, attempts, controller_serial",
         LEASE_MINUTES,
     )
     .fetch_optional(&mut *db)
@@ -297,6 +305,9 @@ pub async fn dji_answered(db: &mut PgConnection) -> sqlx::Result<()> {
 /// controller, if they are still active and fly somewhere, and a group: the one
 /// chosen with the pilot if they fly for it, else the import's, else the
 /// controller's (user's decision, 2026-11-11), else the only group there is.
+/// An upload's flight is the uploading controller's, by the serial it paired
+/// with, whatever serial DJI wrote in the log: on the RC Plus 2 they differ
+/// (user's decision, 2026-12-06).
 /// Re-processing updates the flight in place, so its id, group and pilot stay
 /// the same. A flight seen for the first time is placed in a session in the
 /// same transaction, so a flight is either new and placed or neither;
@@ -335,6 +346,10 @@ pub async fn save_result(
     }
     match flight {
         Some(flight) => {
+            let rc_serial = log
+                .controller_serial
+                .as_deref()
+                .or(flight.rc_serial.as_deref());
             let placed = sqlx::query!(
                 r#"with pilot as (
                        select u.id from raw_logs l
@@ -360,7 +375,7 @@ pub async fn save_result(
                               (select (array_agg(id))[1] from groups having count(*) = 1)
                           ) as group_id"#,
                 raw_log_id,
-                flight.rc_serial,
+                rc_serial,
                 &policy::roles_granting(Permission::FlightsFlyFor),
             )
             .fetch_one(&mut *tx)
@@ -382,7 +397,7 @@ pub async fn save_result(
                 .execute(&mut *tx)
                 .await?;
             }
-            if let Some(serial) = &flight.rc_serial {
+            if let Some(serial) = rc_serial {
                 sqlx::query!(
                     "insert into remote_controllers (serial, group_id) values ($1, $2)
                      on conflict (organisation_id, serial) do nothing",
@@ -414,7 +429,7 @@ pub async fn save_result(
                 flight.air_time_s,
                 flight.distance_m,
                 flight.aircraft_serial,
-                flight.rc_serial,
+                rc_serial,
                 flight.track,
                 serde_json::to_value(&flight.metrics)?,
                 placed.pilot_id,
@@ -799,9 +814,17 @@ mod tests {
         crate::testing::join(&mut db, pilot, team).await;
         let path = "raw/TESTRC0003/FlightRecord/DJIFlightRecord_test.txt";
 
-        let first = save_upload(&mut db, &[1; 32], path, 10, Some(pilot), Some(team))
-            .await
-            .unwrap();
+        let first = save_upload(
+            &mut db,
+            &[1; 32],
+            path,
+            10,
+            Some(pilot),
+            Some(team),
+            "TESTRC0003",
+        )
+        .await
+        .unwrap();
         assert_eq!(first, Stored::Added);
         let gap = SessionGap(120);
         let log = next_pending(&mut db).await.unwrap().unwrap();
@@ -814,17 +837,33 @@ mod tests {
             (Some(pilot), Some(team))
         );
 
-        let second = save_upload(&mut db, &[2; 32], path, 20, Some(pilot), Some(team))
-            .await
-            .unwrap();
+        let second = save_upload(
+            &mut db,
+            &[2; 32],
+            path,
+            20,
+            Some(pilot),
+            Some(team),
+            "TESTRC0003",
+        )
+        .await
+        .unwrap();
         assert_eq!(second, Stored::Replaced);
         let again = next_pending(&mut db).await.unwrap().unwrap();
         assert_eq!(again.id, log.id, "the same log, to be processed again");
         // A newer version arrives while that one is being processed: its
         // result is stale, nothing is saved, and the log waits again.
-        save_upload(&mut db, &[3; 32], path, 30, Some(pilot), Some(team))
-            .await
-            .unwrap();
+        save_upload(
+            &mut db,
+            &[3; 32],
+            path,
+            30,
+            Some(pilot),
+            Some(team),
+            "TESTRC0003",
+        )
+        .await
+        .unwrap();
         let stale = save_result(&mut db, &again, Some(&flight()), gap)
             .await
             .unwrap();
@@ -879,9 +918,17 @@ mod tests {
         for (n, chosen) in [Some(south), None, Some(other)].into_iter().enumerate() {
             let path = format!("raw/TESTRC0003/FlightRecord/DJIFlightRecord_test{n}.txt");
             let sha256 = [u8::try_from(n).unwrap(); 32];
-            save_upload(&mut db, &sha256, &path, 10, Some(pilot), chosen)
-                .await
-                .unwrap();
+            save_upload(
+                &mut db,
+                &sha256,
+                &path,
+                10,
+                Some(pilot),
+                chosen,
+                "TESTRC0003",
+            )
+            .await
+            .unwrap();
             let log = next_pending(&mut db).await.unwrap().unwrap();
             save_result(&mut db, &log, Some(&flight()), SessionGap(120))
                 .await
@@ -929,5 +976,47 @@ mod tests {
         };
         assert!(mark_failed(&mut db, &log, &reason).await.unwrap());
         assert!(next_pending(&mut db).await.unwrap().is_none());
+    }
+
+    /// On the RC Plus 2, DJI writes another serial into the log than the one
+    /// the app pairs with: the upload's flight is still the paired
+    /// controller's, in its group, and DJI's serial registers no controller.
+    #[sqlx::test]
+    async fn an_upload_is_its_controllers_whatever_serial_the_log_has(pool: sqlx::PgPool) {
+        let mut db = crate::testing::db(&pool).await;
+        let base = crate::testing::group(&mut db, "Base").await;
+        crate::testing::group(&mut db, "Other").await;
+        sqlx::query("insert into remote_controllers (serial, group_id) values ('TESTRC0003', $1)")
+            .bind(base)
+            .execute(&mut *db)
+            .await
+            .unwrap();
+        let path = "raw/TESTRC0003/FlightRecord/DJIFlightRecord_test.txt";
+        save_upload(&mut db, &[1; 32], path, 10, None, None, "TESTRC0003")
+            .await
+            .unwrap();
+        let log = next_pending(&mut db).await.unwrap().unwrap();
+        let from_dji = Flight {
+            rc_serial: Some("TESTDJI0001".to_owned()),
+            ..flight()
+        };
+        let saved = save_result(&mut db, &log, Some(&from_dji), SessionGap(120))
+            .await
+            .unwrap();
+        assert!(matches!(saved, Saved::Done));
+
+        let (rc_serial, group_id): (Option<String>, Option<Uuid>) =
+            sqlx::query_as("select rc_serial, group_id from flights where raw_log_id = $1")
+                .bind(log.id)
+                .fetch_one(&mut *db)
+                .await
+                .unwrap();
+        assert_eq!(rc_serial.as_deref(), Some("TESTRC0003"));
+        assert_eq!(group_id, Some(base));
+        let serials: Vec<String> = sqlx::query_scalar("select serial from remote_controllers")
+            .fetch_all(&mut *db)
+            .await
+            .unwrap();
+        assert_eq!(serials, ["TESTRC0003"]);
     }
 }
