@@ -23,7 +23,9 @@ pub struct PendingLog {
     pub organisation_id: Uuid,
     pub sha256: Vec<u8>,
     pub attempts: i32,
-    /// The paired controller that uploaded it; none for an import.
+    /// The controller that uploaded it, by the serial it paired with; none for
+    /// an import. Logs stored before 0038 got it from their stored path, so
+    /// imports under a known controller's folder count as its uploads.
     pub controller_serial: Option<String>,
 }
 
