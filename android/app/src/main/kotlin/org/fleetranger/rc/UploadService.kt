@@ -13,7 +13,6 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.util.Log
-import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
@@ -119,7 +118,7 @@ class UploadService : Service() {
             .filter { it.state == FlightLogs.State.Waiting || it.state == FlightLogs.State.BeingWritten }
             .reversed()
             .toMutableList()
-        pilots.forgetBefore(waiting.firstOrNull()?.file?.lastModified() ?: System.currentTimeMillis())
+        pilots.forgetBefore(waiting.firstOrNull()?.file?.lastModified ?: System.currentTimeMillis())
         if (waiting.isEmpty()) return report(SyncStatus.State.Done, waiting = 0)
         if (!sync.mayUploadNow()) {
             return report(SyncStatus.State.WaitingForNetwork, waiting = waiting.size)
@@ -145,7 +144,7 @@ class UploadService : Service() {
             val log = entry.file
             report(SyncStatus.State.Uploading, waiting = waiting.size, current = log.name)
             val result = try {
-                server.upload(log, sha256, pilots.at(log.lastModified()))
+                server.upload(log, sha256, pilots.at(log.lastModified))
             } catch (error: IOException) {
                 Log.w(TAG, "upload of ${log.name} failed: $error")
                 return report(SyncStatus.State.Unreachable, waiting = waiting.size)
@@ -255,9 +254,9 @@ class UploadService : Service() {
             context.startForegroundService(Intent(context, UploadService::class.java))
         }
 
-        private fun sha256(file: File): String {
+        private fun sha256(file: FlightLogs.LogFile): String {
             val digest = MessageDigest.getInstance("SHA-256")
-            file.inputStream().use { input ->
+            file.open().use { input ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
                     val read = input.read(buffer)

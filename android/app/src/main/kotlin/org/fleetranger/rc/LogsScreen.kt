@@ -63,7 +63,7 @@ fun LogsScreen(syncStatus: SyncStatus?, onBack: () -> Unit) {
             if (shown.isEmpty()) {
                 item { Empty("No flight logs on this controller yet") }
             }
-            items(shown, key = { it.file.path }) { LogRow(it) }
+            items(shown, key = { it.file.id }) { LogRow(it) }
         }
     }
 }
@@ -89,8 +89,8 @@ private fun LogRow(log: FlightLogs.Log) {
         Column(Modifier.weight(1f)) {
             BasicText(log.file.name, style = Type.bodyCompact02.copy(color = Colors.textPrimary))
             BasicText(
-                WRITTEN.format(Instant.ofEpochMilli(log.file.lastModified()).atZone(ZoneId.systemDefault())) +
-                    " · " + size(log.file.length()),
+                WRITTEN.format(Instant.ofEpochMilli(log.file.lastModified).atZone(ZoneId.systemDefault())) +
+                    " · " + size(log.file.length),
                 style = Type.label02.copy(color = Colors.textSecondary),
             )
         }

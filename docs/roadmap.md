@@ -79,6 +79,7 @@ Everyone is a user, with roles in groups (and Admin on the whole organisation) a
 - [~] Onboarding asks which logs to upload (all, or from a date that starts at today, with the number of logs each covers); today's until chosen
 - [x] Stays in landscape when the controller is turned
 - [x] Error reports from the controller app to the error tracker its server names (`FLEETRANGER_ERROR_REPORTS`, Sentry SDK, Bugsink on the hosted service), tagged with the controller's id; notices on the main screen when the app can't get at the flight logs, with Search controller and the server's support address (`FLEETRANGER_SUPPORT_EMAIL`) (2026-11-20)
+- [x] Controller app on Android 11 and later, as on the RC Plus 2: one log folder chosen in Android's folder picker, with a dialog for a chosen folder without logs; Android 10 unchanged (2026-12-06). Not yet tried on an Android 10 controller
 
 ## Groups and roles
 

@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 /**
  * Carbon's text input: a label, a 64dp field (for gloves) on the page's
@@ -366,6 +368,43 @@ fun InlineLoading(
             )
         }
         BasicText(text, style = style.copy(color = color ?: Colors.textSecondary))
+    }
+}
+
+/**
+ * Carbon's transactional modal, to confirm a choice: a title, what follows
+ * from it, and the two actions sharing the footer, the primary on the right.
+ * Back means [onDismiss]; a tap beside it does nothing, as Carbon closes only
+ * passive modals that way, and gloves touch the screen easily.
+ */
+@Composable
+fun ConfirmDialog(
+    title: String,
+    text: AnnotatedString,
+    secondary: String,
+    onSecondary: () -> Unit,
+    primary: String,
+    onPrimary: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        // Android's default width would wrap the button labels.
+        properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false),
+    ) {
+        Column(Modifier.width(600.dp).background(Colors.layer01)) {
+            Column(
+                Modifier.padding(Spacing.s05),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s05),
+            ) {
+                BasicText(title, style = Type.heading03.copy(color = Colors.textPrimary))
+                BasicText(text, style = Type.bodyCompact02.copy(color = Colors.textPrimary))
+            }
+            Row(Modifier.fillMaxWidth().padding(top = Spacing.s07)) {
+                Button(secondary, onSecondary, kind = ButtonKind.Secondary, modifier = Modifier.weight(1f))
+                Button(primary, onPrimary, modifier = Modifier.weight(1f))
+            }
+        }
     }
 }
 

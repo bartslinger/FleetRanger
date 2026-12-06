@@ -87,6 +87,8 @@ enum class SettingsTab(val label: String) {
  * - `canSeeNetworkNames`: false until the location permission is granted.
  * - `onChanged`: after a change to the networks or the date, so the uploads
  *   look again straight away and the count of waiting logs follows.
+ * - `logFolder`: the folder the logs are read from, from Android 11; null on
+ *   Android 10, which has none to choose. `onChangeFolder` opens the picker.
  */
 @Composable
 fun SettingsScreen(
@@ -104,6 +106,8 @@ fun SettingsScreen(
     server: Server,
     updates: Updates,
     update: Server.AppVersion?,
+    logFolder: String?,
+    onChangeFolder: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
     var tab by rememberSaveable { mutableStateOf(initialTab) }
@@ -164,6 +168,8 @@ fun SettingsScreen(
                         onPickDate = ::pickDate,
                         onAddNetwork = { tab = SettingsTab.Networks },
                         onShowLogs = onShowLogs,
+                        logFolder = logFolder,
+                        onChangeFolder = onChangeFolder,
                     )
                     SettingsTab.Networks -> NetworksTab(
                         uploadOver,
@@ -228,6 +234,8 @@ private fun ColumnScope.SyncTab(
     onPickDate: () -> Unit,
     onAddNetwork: () -> Unit,
     onShowLogs: () -> Unit,
+    logFolder: String?,
+    onChangeFolder: () -> Unit,
 ) {
     if (status != null) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s03)) {
@@ -263,6 +271,16 @@ private fun ColumnScope.SyncTab(
         RadioButton("From a date", selected = syncFrom != null, onSelect = onPickDate)
         if (syncFrom != null) {
             DateField(DATE.format(syncFrom), onPickDate, Modifier.padding(start = Spacing.s06))
+        }
+    }
+    // One folder from Android 11, which a new choice replaces (user's decision, 2026-12-06);
+    // the change is the row's inline action (carbon-expert's suggestion). Android 10 has no
+    // folder to choose, as before.
+    if (logFolder != null) {
+        ContainedList("Log folder", Modifier.padding(top = Spacing.s06)) {
+            ListRow(logFolder) {
+                Button("Change folder", onChangeFolder, kind = ButtonKind.Ghost)
+            }
         }
     }
 }

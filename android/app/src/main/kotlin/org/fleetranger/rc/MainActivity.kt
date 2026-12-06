@@ -63,15 +63,39 @@ class MainActivity : ComponentActivity() {
     private val askForNetworkNames =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshNetwork() }
 
-    /** Reading DJI Pilot 2's flight logs: the storage permission, or all files access. */
+    /** Reading DJI Pilot 2's flight logs: the storage permission, or a chosen folder. */
     private var hasLogAccess by mutableStateOf(false)
-    /** Asked before and not allowed: Android won't ask again. */
+    /** Asked before and not allowed: Android won't ask again, or no folder was chosen. */
     private var logAccessRefused by mutableStateOf(false)
     private val askForLogs =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             onboarding().edit().putBoolean("asked_for_logs", true).apply()
             startUploads()
         }
+    /**
+     * Android 11 and later: the folder with the logs, in Android's folder
+     * picker, for onboarding and the settings alike. Looking through the
+     * folder takes a moment, so off the main thread; the onboarding screen
+     * says "no folder chosen" only once that is known.
+     */
+    private val chooseLogFolder =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+            lifecycleScope.launch {
+                val picked = tree?.let { withContext(Dispatchers.IO) { FlightLogs(this@MainActivity).choose(it) } }
+                onboarding().edit().putBoolean("asked_for_folder", true).apply()
+                if (picked == FlightLogs.Picked.Unreadable) {
+                    Toast.makeText(this@MainActivity, FlightLogs.CANT_READ_FOLDER, Toast.LENGTH_LONG).show()
+                }
+                startUploads()
+            }
+        }
+    /**
+     * A chosen folder without logs, until the pilot keeps it or chooses
+     * another: as [FlightLogs.unconfirmed] has it, which alone remembers it.
+     */
+    private var emptyFolder by mutableStateOf<FlightLogs.Picked.Empty?>(null)
+    /** Android 11 and later: the folder the logs are read from, for the settings. */
+    private var logFolder by mutableStateOf<String?>(null)
 
     /**
      * Set on pairing, until someone chose which logs to upload. Controllers
@@ -115,19 +139,18 @@ class MainActivity : ComponentActivity() {
                     startUploads()
                 })
                 !hasLogAccess -> LogAccessScreen(
-                    allFilesAccess = FlightLogs.needsAllFilesAccess,
+                    folderPicker = FlightLogs.usesFolderPicker,
                     refused = logAccessRefused,
                     onContinue = {
-                        if (FlightLogs.needsAllFilesAccess) {
-                            onboarding().edit().putBoolean("asked_for_logs", true).apply()
-                            openAllFilesAccess()
+                        if (FlightLogs.usesFolderPicker) {
+                            pickLogFolder()
                         } else {
                             askForLogs.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
                         }
                     },
                     onOpenAppSettings = {
-                        if (FlightLogs.needsAllFilesAccess) {
-                            openAllFilesAccess()
+                        if (FlightLogs.usesFolderPicker) {
+                            pickLogFolder()
                         } else {
                             startActivity(
                                 Intent(
@@ -162,6 +185,8 @@ class MainActivity : ComponentActivity() {
                     server = server,
                     updates = updates,
                     update = update,
+                    logFolder = logFolder,
+                    onChangeFolder = ::pickLogFolder,
                 )
                 else -> PilotScreen(
                     list = pilotList,
@@ -185,6 +210,26 @@ class MainActivity : ComponentActivity() {
                     },
                 )
             }
+            // Over any screen, the settings too: the one place that asks.
+            emptyFolder?.let { empty ->
+                // Back, like choosing another, doesn't keep the folder (carbon-expert).
+                val drop = {
+                    FlightLogs(this).drop(empty.id)
+                    startUploads()
+                }
+                EmptyFolderDialog(
+                    name = empty.name,
+                    onUse = {
+                        FlightLogs(this).keep(empty.id)
+                        startUploads()
+                    },
+                    onChooseAnother = {
+                        drop()
+                        pickLogFolder()
+                    },
+                    onDismiss = drop,
+                )
+            }
         }
     }
 
@@ -194,29 +239,27 @@ class MainActivity : ComponentActivity() {
      * question before asking.
      */
     private fun startUploads() {
+        if (FlightLogs.usesFolderPicker) {
+            val logs = FlightLogs(this)
+            logFolder = logs.folder()
+            emptyFolder = logs.unconfirmed()
+        }
         hasLogAccess = FlightLogs.mayRead(this)
-        logAccessRefused = !hasLogAccess && onboarding().getBoolean("asked_for_logs", false)
+        // Its own flag for the folder: Android 11 controllers asked for the
+        // storage permission before, which doesn't reach the logs there.
+        val asked = if (FlightLogs.usesFolderPicker) "asked_for_folder" else "asked_for_logs"
+        logAccessRefused = !hasLogAccess && onboarding().getBoolean(asked, false)
         if (paired && hasLogAccess && !choosingLogs) UploadService.start(this)
         refreshLogsNotice()
     }
 
     private fun onboarding() = getSharedPreferences("onboarding", MODE_PRIVATE)
 
-    /**
-     * Android's all files access setting for this app; onResume looks again
-     * on the return. Some Android builds lack the page for one app, so the
-     * list of all apps instead.
-     */
-    private fun openAllFilesAccess() {
+    private fun pickLogFolder() {
         try {
-            startActivity(
-                Intent(
-                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                    Uri.fromParts("package", packageName, null),
-                ),
-            )
+            chooseLogFolder.launch(FlightLogs(this).pickerStart())
         } catch (_: ActivityNotFoundException) {
-            startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            Toast.makeText(this, FlightLogs.NO_FOLDER_PICKER, Toast.LENGTH_LONG).show()
         }
     }
 
