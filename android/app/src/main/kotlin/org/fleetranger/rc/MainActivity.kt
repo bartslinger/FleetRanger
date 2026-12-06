@@ -1,9 +1,9 @@
 package org.fleetranger.rc
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.SharedPreferences
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
     private val askForNetworkNames =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshNetwork() }
 
-    /** Reading DJI Pilot 2's flight logs needs the storage permission. */
+    /** Reading DJI Pilot 2's flight logs: the storage permission, or all files access. */
     private var hasLogAccess by mutableStateOf(false)
     /** Asked before and not allowed: Android won't ask again. */
     private var logAccessRefused by mutableStateOf(false)
@@ -115,15 +115,27 @@ class MainActivity : ComponentActivity() {
                     startUploads()
                 })
                 !hasLogAccess -> LogAccessScreen(
+                    allFilesAccess = FlightLogs.needsAllFilesAccess,
                     refused = logAccessRefused,
-                    onContinue = { askForLogs.launch(Manifest.permission.READ_EXTERNAL_STORAGE) },
+                    onContinue = {
+                        if (FlightLogs.needsAllFilesAccess) {
+                            onboarding().edit().putBoolean("asked_for_logs", true).apply()
+                            openAllFilesAccess()
+                        } else {
+                            askForLogs.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+                        }
+                    },
                     onOpenAppSettings = {
-                        startActivity(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", packageName, null),
-                            ),
-                        )
+                        if (FlightLogs.needsAllFilesAccess) {
+                            openAllFilesAccess()
+                        } else {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", packageName, null),
+                                ),
+                            )
+                        }
                     },
                 )
                 choosingLogs -> SyncFromScreen(onChoose = { from ->
@@ -182,14 +194,31 @@ class MainActivity : ComponentActivity() {
      * question before asking.
      */
     private fun startUploads() {
-        hasLogAccess = checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
-            PackageManager.PERMISSION_GRANTED
+        hasLogAccess = FlightLogs.mayRead(this)
         logAccessRefused = !hasLogAccess && onboarding().getBoolean("asked_for_logs", false)
         if (paired && hasLogAccess && !choosingLogs) UploadService.start(this)
         refreshLogsNotice()
     }
 
     private fun onboarding() = getSharedPreferences("onboarding", MODE_PRIVATE)
+
+    /**
+     * Android's all files access setting for this app; onResume looks again
+     * on the return. Some Android builds lack the page for one app, so the
+     * list of all apps instead.
+     */
+    private fun openAllFilesAccess() {
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.fromParts("package", packageName, null),
+                ),
+            )
+        } catch (_: ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+        }
+    }
 
     /**
      * Follows the connection while the app is in front, for the settings:

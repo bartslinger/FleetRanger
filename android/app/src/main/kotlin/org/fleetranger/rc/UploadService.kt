@@ -1,6 +1,5 @@
 package org.fleetranger.rc
 
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Handler
@@ -114,11 +112,7 @@ class UploadService : Service() {
 
     private fun uploadWaiting() {
         if (!server.paired) return report(SyncStatus.State.NotPaired, waiting = 0)
-        if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return report(SyncStatus.State.NoAccess, waiting = 0)
-        }
+        if (!FlightLogs.mayRead(this)) return report(SyncStatus.State.NoAccess, waiting = 0)
         // Access granted, so a missing or unreadable folder is something to look into.
         ErrorReports.folders(this, logs.check())
         val waiting = logs.all()

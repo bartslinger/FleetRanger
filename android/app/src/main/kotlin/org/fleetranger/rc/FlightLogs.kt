@@ -1,6 +1,9 @@
 package org.fleetranger.rc
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Environment
 import java.io.File
 
@@ -127,6 +130,22 @@ class FlightLogs(context: Context) {
 
         /** How deep a search looks into the shared storage, my choice. */
         private const val SEARCH_DEPTH = 6
+
+        /**
+         * Android 11 and later only let an app read another app's files with
+         * all files access, which the person allows in Android's settings;
+         * Android 10 with the storage permission and legacy storage.
+         */
+        val needsAllFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
+        /** Whether Android lets the app read DJI Pilot 2's logs. */
+        fun mayRead(context: Context): Boolean =
+            if (needsAllFilesAccess) {
+                Environment.isExternalStorageManager()
+            } else {
+                context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
+                    PackageManager.PERMISSION_GRANTED
+            }
 
         /** Changes with the log, so a log that changes after its upload goes up again. */
         fun key(file: File) = "${file.name}|${file.length()}|${file.lastModified()}"
