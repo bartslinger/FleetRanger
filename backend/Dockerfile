@@ -10,6 +10,7 @@ ARG ZIG_VERSION=0.16.0
 ARG ZIG_SHA256_AMD64=70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
 ARG ZIG_SHA256_ARM64=ea4b09bfb22ec6f6c6ceac57ab63efb6b46e17ab08d21f69f3a48b38e1534f17
 ARG CARGO_ZIGBUILD_VERSION=0.23.4
+ARG CARGO_AUDITABLE_VERSION=0.7.8
 
 # Use the image's toolchain, which matches rust-toolchain.toml, instead of
 # letting rustup download components we don't need here.
@@ -29,6 +30,9 @@ RUN set -eu; \
     ln -s /opt/zig/zig /usr/local/bin/zig
 
 RUN cargo install --locked cargo-zigbuild --version "$CARGO_ZIGBUILD_VERSION"
+# Embeds the dependency list in the binary, so scanners such as syft and
+# trivy see the Rust crates in the image.
+RUN cargo install --locked cargo-auditable --version "$CARGO_AUDITABLE_VERSION"
 
 RUN set -eu; \
     case "$TARGETARCH" in \
@@ -56,7 +60,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     target="$(cat /rust-target)"; \
     # No release with code that can panic ([lints.clippy] in Cargo.toml).
     cargo clippy --locked --release; \
-    cargo zigbuild --locked --release --target "$target"; \
+    cargo auditable zigbuild --locked --release --target "$target"; \
     cp "target/$target/release/fleetranger" /fleetranger
 
 # Static binary on a minimal base: no shell or package manager, runs as a
