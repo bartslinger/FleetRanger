@@ -11,6 +11,14 @@ const PUBLIC_PATHS = new Set(['/login', '/signup', '/download']);
 const BEFORE_ORGANISATION = new Set([...PUBLIC_PATHS, '/choose-organisation']);
 
 export const handle: Handle = async ({ event, resolve }) => {
+	// SvelteKit doesn't catch what this hook throws for a path it can't decode
+	// (such as /%c0): the process would exit.
+	try {
+		decodeURI(event.url.pathname);
+	} catch {
+		return new Response('Bad Request', { status: 400 });
+	}
+
 	const theme = parseTheme(event.cookies.get(THEME_COOKIE));
 	event.locals.theme = theme;
 
